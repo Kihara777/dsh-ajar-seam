@@ -50,8 +50,23 @@ export function encodeRequest({ id, op, body }) {
   })
 }
 
-/** 一个回应。**失败时必须带 code** —— 否则对方只知道"不行"。 */
-export function encodeResponse({ id, ok, code, body, detail, raw }) {
+/**
+ * 一个回应。**失败时必须带 code** —— 否则对方只知道"不行"。
+ *
+ * ## `more`
+ *
+ * `more: true` 表示**这个 id 下面还有下文**。它是给 SSE 那种长流用的：
+ *
+ * ```
+ * 第一块   头（状态码 + headers）
+ * 中间块   **原始字节**
+ * 最后一块 more: false
+ * ```
+ *
+ * 不加一个新的 `k`，是因为「这是一个回应」这件事没变 ——
+ * 变的只是它是回应的一部分。**多一种 kind 会让所有解码器都要改。**
+ */
+export function encodeResponse({ id, ok, code, body, detail, raw, more }) {
   if (!Number.isSafeInteger(id) || id < 0) throw new Error('BAD_ID')
   if (typeof ok !== 'boolean') throw new Error('BAD_OK')
   if (ok === false && (typeof code !== 'string' || code === '')) throw new Error('MISSING_CODE')
@@ -65,6 +80,7 @@ export function encodeResponse({ id, ok, code, body, detail, raw }) {
     // **原始码留着** —— 见 errors.js：否则查日志时看不到对方真正说了什么。
     ...(raw === undefined ? {} : { raw }),
     ...(detail === undefined ? {} : { detail }),
+    ...(more === true ? { more: true } : {}),
     ...(b === null ? {} : { body: base64Encode(b) }),
   })
 }
@@ -108,6 +124,7 @@ export function decode(buffer) {
   if (obj.ok === false && (typeof obj.code !== 'string' || obj.code === '')) {
     throw new Error('MISSING_CODE')
   }
+  if (obj.more !== undefined && typeof obj.more !== 'boolean') throw new Error('BAD_MORE')
   return {
     kind: 'response',
     id: obj.id,
@@ -115,6 +132,7 @@ export function decode(buffer) {
     code: obj.ok ? undefined : obj.code,
     raw: typeof obj.raw === 'string' ? obj.raw : undefined,
     detail: obj.detail === undefined ? undefined : obj.detail,
+    more: obj.more === true,
     body,
   }
 }

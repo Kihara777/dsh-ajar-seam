@@ -127,3 +127,13 @@ test('**全链路**：握手 → 帧 → 消息，一路走通', async () => {
   const f = decode(await a.open(await b.seal(encodeResponse({ id: 2, ok: false, code: 'CREDENTIAL_REVOKED' }))))
   assert.equal(f.code, 'CREDENTIAL_REVOKED')
 })
+
+test('**`more` 表示后面还有** —— 长流靠它', () => {
+  const part = decode(encodeResponse({ id: 5, ok: true, body: utf8Encode('x'), more: true }))
+  assert.equal(part.more, true)
+  const last = decode(encodeResponse({ id: 5, ok: true, body: utf8Encode('y') }))
+  assert.equal(last.more, false, '没写 more 就是 false —— 默认是「说完了」')
+  // **不是布尔的 more 要拒** —— 宽松解析是协议腐烂的起点
+  const bad = utf8Encode('{"v":1,"k":"s","id":1,"ok":true,"more":"yes"}')
+  assert.throws(() => decode(bad), /BAD_MORE/)
+})
