@@ -10,7 +10,7 @@
 | **dsh-ajar-seam** | 四个词里唯一不属于任何一侧的那一个 |
 | [dsh-ajar-lodge](https://github.com/Kihara777/dsh-ajar-lodge) | 门口那间小屋 —— 中继 |
 | [dsh-ajar-hatch](https://github.com/Kihara777/dsh-ajar-hatch) | 从里面看的那个小口 —— 主机 |
-| [dsh-ajar-door](https://github.com/Kihara777/dsh-ajar-door) | 从外面看的那扇 —— 客户端 |
+| [dsh-ajar-clicker](https://github.com/Kihara777/dsh-ajar-clicker) | 你手里那个东西 —— 客户端 |
 
 ## 名字的来处
 
@@ -19,7 +19,7 @@ ajar     门虚掩着 —— 家族名,也是整套东西的状态
 seam     接缝
 lodge    门口那间小屋:既在林中,也在门内
 hatch    从里面看的那个小口
-door     从外面看的那扇
+door     你手里那个东西
         ↓
 **后四个都是门上的东西,而 ajar 是它们共同的状态。**
 ```
