@@ -121,10 +121,11 @@ export function mixKey(chainKey, input) {
  * 每条消息一个**新密钥**，所以计数恒为 0 —— 用不到计数器。
  * 而形状留着，以后要一条密钥加密多条时不用改协议。
  */
-export function seal(key, ad, plaintext) {
-  const nonce = Buffer.alloc(12)
-  nonce.writeBigUInt64LE(0n, 4)
-  const cipher = createCipheriv('chacha20-poly1305', key, nonce, { authTagLength: 16 })
+export function seal(key, ad, plaintext, nonce = null) {
+  // **nonce 可以给** —— 帧层要用序号当 nonce；握手每条消息一把新密钥，恒为 0。
+  // 同一个实现、同一个形状，**两份实现一定会漂**。
+  const n = nonce ?? Buffer.alloc(12)
+  const cipher = createCipheriv('chacha20-poly1305', key, n, { authTagLength: 16 })
   cipher.setAAD(ad)
   const body = Buffer.concat([cipher.update(plaintext), cipher.final()])
   // **tag 拼在尾部** —— 与 Noise 的 wire 格式一致（密文 + 16 字节 tag）。
@@ -132,11 +133,12 @@ export function seal(key, ad, plaintext) {
 }
 
 /** 解密。**认证失败一律抛** —— 调用方不该有机会"忽略返回值继续"。 */
-export function open(key, ad, ciphertext) {
+export function open(key, ad, ciphertext, nonce = null) {
   if (ciphertext.length < 16) throw new Error('open: too short')
   const body = ciphertext.subarray(0, ciphertext.length - 16)
   const tag = ciphertext.subarray(ciphertext.length - 16)
-  const decipher = createDecipheriv('chacha20-poly1305', key, Buffer.concat([Buffer.alloc(4), Buffer.alloc(8)]), { authTagLength: 16 })
+  const n = nonce ?? Buffer.alloc(12)
+  const decipher = createDecipheriv('chacha20-poly1305', key, n, { authTagLength: 16 })
   decipher.setAAD(ad)
   decipher.setAuthTag(tag)
   return Buffer.concat([decipher.update(body), decipher.final()])

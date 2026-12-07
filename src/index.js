@@ -9,12 +9,25 @@
  * clicker   你手里那个东西  客户端
  * ```
  *
- * 现在导出的是**握手**（见 docs/WIRE.md）。帧与错误码还没写。
+ * 现在有：**握手 · 帧 · 防重放 · 错误码**（见 docs/WIRE.md）。
  */
+
+// 握手 —— PQNoise_NK，主机在第一条回来的消息里就被认证
 export { Handshake, PROTOCOL_NAME } from './handshake.js'
+
+// 原语 —— 全部靠 node:crypto，零依赖
 export {
   generateHybridKeyPair,
   encodePublic,
   decodePublic,
   equalBytes,
 } from './primitives.js'
+
+// 帧 —— 序号在明文里（可见不等于可改，它进了认证数据）
+export { RecordLayer, nonceOf } from './frame.js'
+
+// 防重放 —— 序号 + 窗口，两个层次两种保证
+export { ReplayWindow, WINDOW, MAX_SKIP } from './replay.js'
+
+// 错误码 —— 两端共用，**不许替对方下一个我们不知道的结论**
+export { ERRORS, describe, explain, errorBody } from './errors.js'
