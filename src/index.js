@@ -50,3 +50,17 @@ export {
   MAX_MESSAGE_BYTES,
   KIND,
 } from './message.js'
+
+// HTTP —— 把整个 webui 塞进我们的通道（中继看不见内容）
+export {
+  encodeHttpRequest, decodeHttpRequest,
+  encodeHttpResponse, decodeHttpResponse,
+  MAX_META_BYTES,
+} from './http.js'
+
+// 字节工具 —— 运行时无关
+export {
+  concat, isBytes, utf8Encode, utf8Decode,
+  base64Encode, base64Decode,
+  u32le, readU32le, u64le, readU64le,
+} from './bytes.js'
