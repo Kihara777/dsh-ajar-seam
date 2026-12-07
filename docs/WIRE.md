@@ -6,7 +6,7 @@
 ## 一行写法
 
 ```
-PQNoise_IK_mlkem768-x25519_ChaChaPoly_BLAKE2s
+PQNoise_NK_mlkem768-x25519_ChaChaPoly_SHA256
 ```
 
 **与标准 Noise 的差别只有一处：`mlkem768-x25519` 代替了 `25519`。**
@@ -14,7 +14,7 @@ PQNoise_IK_mlkem768-x25519_ChaChaPoly_BLAKE2s
 ```
 标准    Noise_IK_25519_ChaChaPoly_BLAKE2s
         ↓
-我们    PQNoise_IK_mlkem768-x25519_ChaChaPoly_BLAKE2s
+我们    PQNoise_NK_mlkem768-x25519_ChaChaPoly_SHA256
                 └──────┬──────┘
                   混合 KEM + ECDH
 ```

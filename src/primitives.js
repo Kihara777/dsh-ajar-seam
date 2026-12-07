@@ -9,7 +9,7 @@
  *     X25519              generateKeyPairSync('x25519')
  *     ML-KEM-768          generateKeyPairSync('ml-kem-768') + encapsulate/decapsulate
  *     ChaCha20-Poly1305   createCipheriv('chacha20-poly1305')
- *     BLAKE2s             createHash('blake2s256') / hkdfSync('blake2s256')
+ *     SHA-256             createHash('sha256') / hkdfSync('sha256')
  *
  * **它们是不是"最好"的实现不重要 —— 重要的是它们不需要被信任。**
  */
@@ -96,9 +96,28 @@ export function mixBackward(ownPair, peerPublic, ciphertext) {
   return Buffer.concat([dh, kemShared])
 }
 
-/** BLAKE2s —— Noise 里的 HASH。 */
+/**
+ * SHA-256 —— Noise 里的 HASH。
+ *
+ * ## 原来是 BLAKE2s，2026-12-07 换成 SHA-256
+ *
+ * 理由只有一个，而它足够硬：**浏览器里没有 BLAKE2s。**
+ *
+ *     WebCrypto    SHA-1/256/384/512 ✓    BLAKE2s ✗
+ *     Node         SHA-256 ✓              BLAKE2s ✓
+ *         ↓
+ *     而 clicker 跑在浏览器里
+ *         ↓
+ *     用 BLAKE2s 就要往浏览器里塞一份 JS 实现 ——
+ *     **而那是这一层最不该自己写的东西。**
+ *
+ * 换掉它之后，握手的四个原语在 Node 与浏览器里**都是原生的**：
+ * X25519 · ML-KEM-768 · ChaCha20-Poly1305 · SHA-256。
+ *
+ * 而 `SHA256` 本来就是 Noise 的标准哈希名 —— 这一换也更贴规范。
+ */
 export function hash(...parts) {
-  const h = createHash('blake2s256')
+  const h = createHash('sha256')
   for (const p of parts) h.update(p)
   return h.digest()
 }
@@ -110,7 +129,7 @@ export function hash(...parts) {
  * **链密钥只往前走**：过去的密钥不可能由它推出来。
  */
 export function mixKey(chainKey, input) {
-  const out = Buffer.from(hkdfSync('blake2s256', input, chainKey, Buffer.alloc(0), 64))
+  const out = Buffer.from(hkdfSync('sha256', input, chainKey, Buffer.alloc(0), 64))
   return [out.subarray(0, 32), out.subarray(32, 64)]
 }
 

@@ -1,5 +1,5 @@
 /**
- * 那条握手 —— `PQNoise_NK_mlkem768-x25519_ChaChaPoly_BLAKE2s`
+ * 那条握手 —— `PQNoise_NK_mlkem768-x25519_ChaChaPoly_SHA256`
  *
  * ## 与标准 Noise 的差别只有两处
  *
@@ -44,7 +44,7 @@ import {
 } from './primitives.js'
 
 /** 协议名 —— **它进哈希**，所以改一个字就等于换了一套协议。 */
-export const PROTOCOL_NAME = 'PQNoise_NK_mlkem768-x25519_ChaChaPoly_BLAKE2s'
+export const PROTOCOL_NAME = 'PQNoise_NK_mlkem768-x25519_ChaChaPoly_SHA256'
 
 /** 一条消息的布局：`u16(len(e)) e  u16(len(ct)) ct  密文…` */
 function encodeMessage(ePub, kemCiphertext, payload) {
