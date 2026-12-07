@@ -159,7 +159,9 @@ export class Handshake {
 
   /** 走到最后：把链密钥切成两条方向密钥。**切完就不能再用了。** */
   async #split() {
-    const [a, b] = await this.#backend.mixKey(this.#chainKey, EMPTY)
+    // **用专门的 split，而不是重用 mixKey**
+    // 后者返回「链密钥 + 一条消息密钥」，而这里需要两条方向密钥。
+    const [a, b] = await this.#backend.split(this.#chainKey)
     this.#transport = this.#role === 'initiator'
       ? { send: a, receive: b }
       : { send: b, receive: a }

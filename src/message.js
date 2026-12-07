@@ -16,8 +16,12 @@
  *
  * **宽松的解析器是协议腐烂的起点。** 多一个不认识的字段就放过、
  * 类型不对就凑合 —— 这些"体贴"会在三年后变成"为什么两种形状都能跑"。
- * 所以这里每一条都显式检查，不认识就拒。
+ *
+ * ## 这一份是运行时无关的
+ *
+ * 不用 `Buffer`：clicker 跑在浏览器里。base64 走 `btoa`/`atob`。
  */
+import { utf8Encode, utf8Decode, base64Encode, base64Decode } from './bytes.js'
 
 /** 线上版本。**改了形状就换它** —— 而不是让旧的一端猜。 */
 export const MESSAGE_VERSION = 1
@@ -25,21 +29,14 @@ export const MESSAGE_VERSION = 1
 /** 一条消息的上限。8 MiB —— 够传一屏内容，而不至于让一次误发拖垮进程。 */
 export const MAX_MESSAGE_BYTES = 8 * 1024 * 1024
 
-/** 一次请求 / 一个回应。 */
 export const KIND = Object.freeze({ request: 'q', response: 's' })
 
 function checkBodyShape(body) {
   if (body === undefined || body === null) return null
   if (!(body instanceof Uint8Array)) throw new Error('BAD_BODY')
-  return Buffer.from(body)
+  return body
 }
 
-/**
- * 一个请求。
- *
- * `op` 是不透明的字符串 —— **这一层不定义它有哪些值**。
- * 语义属于上面一层（lodge / hatch / clicker），这里只保证它原样到达。
- */
 export function encodeRequest({ id, op, body }) {
   if (!Number.isSafeInteger(id) || id < 0) throw new Error('BAD_ID')
   if (typeof op !== 'string' || op === '') throw new Error('BAD_OP')
@@ -49,7 +46,7 @@ export function encodeRequest({ id, op, body }) {
     k: KIND.request,
     id,
     op,
-    ...(b === null ? {} : { body: b.toString('base64') }),
+    ...(b === null ? {} : { body: base64Encode(b) }),
   })
 }
 
@@ -68,22 +65,18 @@ export function encodeResponse({ id, ok, code, body, detail, raw }) {
     // **原始码留着** —— 见 errors.js：否则查日志时看不到对方真正说了什么。
     ...(raw === undefined ? {} : { raw }),
     ...(detail === undefined ? {} : { detail }),
-    ...(b === null ? {} : { body: b.toString('base64') }),
+    ...(b === null ? {} : { body: base64Encode(b) }),
   })
 }
 
 function encode(obj) {
-  const text = JSON.stringify(obj)
-  const buf = Buffer.from(text, 'utf8')
+  const buf = utf8Encode(JSON.stringify(obj))
   if (buf.length > MAX_MESSAGE_BYTES) throw new Error('MESSAGE_TOO_LARGE')
   return buf
 }
 
 /**
  * 解一条消息。**形状不对就抛。**
- *
- * 抛出去的码用 `BAD_MESSAGE` 那一个 —— 具体的细节在 message 里，
- * 因为对使用者来说「对方发了个不认识的形状」只有一种处置：断。
  */
 export function decode(buffer) {
   if (!(buffer instanceof Uint8Array)) throw new Error('BAD_MESSAGE')
@@ -91,7 +84,7 @@ export function decode(buffer) {
 
   let obj
   try {
-    obj = JSON.parse(Buffer.from(buffer).toString('utf8'))
+    obj = JSON.parse(utf8Decode(buffer))
   } catch {
     throw new Error('BAD_MESSAGE')
   }
@@ -128,20 +121,28 @@ export function decode(buffer) {
 
 function decodeBody(value) {
   if (typeof value !== 'string') throw new Error('BAD_BODY')
-  const buf = Buffer.from(value, 'base64')
+  // **`atob` 对非法字符会抛 `InvalidCharacterError`** —— 那是它自己的类型。
+  // 在这一层统一成 BAD_BODY：调用方只需要知道"这个形状不对"，
+  // 不该为了读一个错误码去分辨两个运行时各自的异常类型。
+  let buf
+  try {
+    buf = base64Decode(value)
+  } catch {
+    throw new Error('BAD_BODY')
+  }
   // **base64 是宽松的** —— 非法输入会被静默丢弃而不是抛。
   // 所以回写一次再比：不一致就说明原文不是规范 base64。
-  if (buf.toString('base64') !== value) throw new Error('BAD_BODY')
+  if (base64Encode(buf) !== value) throw new Error('BAD_BODY')
   return buf
 }
 
 /** 把一段 JSON 当消息体 —— 上面那些层最常用的一种。 */
 export function jsonBody(value) {
-  return Buffer.from(JSON.stringify(value), 'utf8')
+  return utf8Encode(JSON.stringify(value))
 }
 
 /** 从消息体读回 JSON。**读不出就抛**，不返回 undefined 让人继续往下走。 */
 export function parseJsonBody(body) {
   if (body === null || body === undefined) return null
-  return JSON.parse(Buffer.from(body).toString('utf8'))
+  return JSON.parse(utf8Decode(body))
 }

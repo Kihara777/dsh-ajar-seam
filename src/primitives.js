@@ -128,9 +128,28 @@ export function hash(...parts) {
  * 返回 `[新的链密钥, 这一条消息的密钥]`。
  * **链密钥只往前走**：过去的密钥不可能由它推出来。
  */
-/** 派生的两个标签。**它们进 KDF 的 info，两端必须一字不差。** */
+/** 派生的标签。**它们进 KDF 的 info，两端必须一字不差。** */
 export const LABEL_CHAIN = 'ajar-chain'
 export const LABEL_MESSAGE = 'ajar-message'
+export const LABEL_I2R = 'ajar-initiator-to-responder'
+export const LABEL_R2I = 'ajar-responder-to-initiator'
+
+/**
+ * 把链密钥切成两条方向密钥。
+ *
+ * **不能复用它 `mixKey` 的产物** —— 那个返回的是「链密钥 + 一条消息密钥」，
+ * 而握手结束时需要的是**两条各自方向的**消息密钥。
+ *
+ * 这在 Node 里曾经"恰好能用"（两边都是 32 字节裸密钥，拿链密钥去加密也能跑），
+ * 而浏览器里立刻炸：`deriveKey` 只产出 CryptoKey，而链密钥是字节。
+ * **一个被两个运行时的巧合掩盖的错误。**
+ */
+export function splitKeys(chainKey) {
+  return [
+    Buffer.from(hkdfSync('sha256', Buffer.alloc(0), chainKey, Buffer.from(LABEL_I2R), 32)),
+    Buffer.from(hkdfSync('sha256', Buffer.alloc(0), chainKey, Buffer.from(LABEL_R2I), 32)),
+  ]
+}
 
 export function mixKey(chainKey, input) {
   // **两次派生，两个标签** —— 而不是一次取 64 字节再劈开。

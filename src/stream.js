@@ -11,33 +11,34 @@
  * 所以要么在消息自己里带长度，要么在流上分块。**分块更干净**：
  * 握手与帧都不用知道自己在流里。
  *
- * ## 两端用的是同一份
+ * ## 长度是**小端**
  *
- * clicker 那边是 Web Streams，hatch 那边是 Node 流 —— 但**块的定义是一样的**。
- * 所以这里只给「编码」与「从一个异步可迭代里取出块」，
- * 不给「怎么读那条流」：那是各自的方言，不该被抹平。
+ * 这条与 `frame.js` 的序号、`bytes.js` 的工具一致。写错字节序的症状是
+ * 「对方读出一个天文数字的长度」—— 实测过一次（大端写成了小端）。
+ *
+ * ## 这一份是运行时无关的
+ *
+ * 不用 `Buffer`：clicker 跑在浏览器里，而块的定义两端必须一模一样。
  */
+import { concat, u32le, readU32le } from './bytes.js'
 
 /** 一块。**上限 8 MiB** —— 与消息层的上限一致，免得两边对不上。 */
 export const MAX_CHUNK_BYTES = 8 * 1024 * 1024
 
 export function encodeChunk(bytes) {
-  const body = Buffer.from(bytes)
-  if (body.length > MAX_CHUNK_BYTES) throw new Error('CHUNK_TOO_LARGE')
-  const head = Buffer.alloc(4)
-  head.writeUInt32LE(body.length, 0)
-  return Buffer.concat([head, body])
+  if (bytes.length > MAX_CHUNK_BYTES) throw new Error('CHUNK_TOO_LARGE')
+  return concat(u32le(bytes.length), bytes)
 }
 
 /**
  * 从一个**异步可迭代**里逐块读。
  *
- * Node 流本身是异步可迭代的；Web Streams 的 reader 包一层也行 ——
+ * Node 流本身是异步可迭代的；Web Streams 的 reader 包一层也行（见下）——
  * 两份实现会漂，所以这里只认那一个形状。
  */
 export class ChunkReader {
   #iterator
-  #buf = Buffer.alloc(0)
+  #buf = new Uint8Array(0)
   #ended = false
 
   /** @param {AsyncIterable<Uint8Array>} source */
@@ -54,11 +55,11 @@ export class ChunkReader {
   async readChunk() {
     for (;;) {
       if (this.#buf.length >= 4) {
-        const len = this.#buf.readUInt32LE(0)
+        const len = readU32le(this.#buf, 0)
         if (len > MAX_CHUNK_BYTES) throw new Error('CHUNK_TOO_LARGE')
         if (this.#buf.length >= 4 + len) {
-          const out = Buffer.from(this.#buf.subarray(4, 4 + len))
-          this.#buf = this.#buf.subarray(4 + len)
+          const out = this.#buf.slice(4, 4 + len)
+          this.#buf = this.#buf.slice(4 + len)
           return out
         }
       }
@@ -71,7 +72,7 @@ export class ChunkReader {
         this.#ended = true
         continue
       }
-      this.#buf = Buffer.concat([this.#buf, Buffer.from(value)])
+      this.#buf = concat(this.#buf, value)
     }
   }
 }

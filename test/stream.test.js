@@ -7,6 +7,8 @@ async function* from(chunks) {
   for (const c of chunks) yield c
 }
 
+import { utf8Decode } from '../src/bytes.js'
+
 test('**块能一块一块读回来**', async () => {
   const wire = Buffer.concat([
     encodeChunk(Buffer.from('one')),
@@ -14,8 +16,8 @@ test('**块能一块一块读回来**', async () => {
     encodeChunk(Buffer.alloc(0)),
   ])
   const r = new ChunkReader(from([wire]))
-  assert.equal((await r.readChunk()).toString(), 'one')
-  assert.equal((await r.readChunk()).toString(), 'two')
+  assert.equal(utf8Decode(await r.readChunk()), 'one')
+  assert.equal(utf8Decode(await r.readChunk()), 'two')
   assert.equal((await r.readChunk()).length, 0, '空块要能区分于"没有块"')
   assert.equal(await r.readChunk(), null, '流结束要返回 null')
 })
@@ -24,8 +26,8 @@ test('**一次到达的字节被切开** —— 流不保证边界', async () =>
   const wire = Buffer.concat([encodeChunk(Buffer.from('aaa')), encodeChunk(Buffer.from('bbb'))])
   // 故意一个字节一个字节地喂
   const r = new ChunkReader(from([...wire].map((b) => Buffer.from([b]))))
-  assert.equal((await r.readChunk()).toString(), 'aaa')
-  assert.equal((await r.readChunk()).toString(), 'bbb')
+  assert.equal(utf8Decode(await r.readChunk()), 'aaa')
+  assert.equal(utf8Decode(await r.readChunk()), 'bbb')
   assert.equal(await r.readChunk(), null)
 })
 

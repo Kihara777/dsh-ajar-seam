@@ -24,6 +24,7 @@ import {
   mixKey,
   seal,
   open,
+  splitKeys,
 } from './primitives.js'
 
 export const nodeBackend = Object.freeze({
@@ -34,6 +35,7 @@ export const nodeBackend = Object.freeze({
   async mixBackward(own, peer, ct) { return mixBackward(own, peer, ct) },
   async hash(...parts) { return hash(...parts) },
   async mixKey(chainKey, input) { return mixKey(chainKey, input) },
+  async split(chainKey) { return splitKeys(chainKey) },
   async seal(key, ad, plaintext, nonce) { return seal(key, ad, plaintext, nonce) },
   async open(key, ad, ct, nonce) { return open(key, ad, ct, nonce) },
 })

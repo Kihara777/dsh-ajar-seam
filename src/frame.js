@@ -2,7 +2,7 @@
  * 帧 —— 握手之后，两端之间每一句话的外形。
  *
  * ```
- * 帧 = u64le(seq) | AEAD(k, nonce=seq, ad=握手哈希||seq, 明文)
+ * 帧 = u64le(序号) | AEAD(k, nonce=序号, ad=握手哈希||序号, 明文)
  *                                └──────────┬──────────┘
  *                          序号也进认证数据 —— 改它就解不开
  * ```
@@ -16,24 +16,24 @@
  *
  * 那让「把 A 发的帧原样回给 B」天然无效 —— 两个方向的密钥不同，解不开。
  * 所以不需要额外的方向字段。
+ *
+ * ## 这一份是运行时无关的
+ *
+ * 不用 `Buffer`：clicker 跑在浏览器里，而帧的定义两端必须一模一样。
  */
-import { seal, open } from './primitives.js'
 import { ReplayWindow } from './replay.js'
+import { concat, u64le, readU64le, u32le } from './bytes.js'
 
 const SEQ_BYTES = 8
 
 /** 序号 → 12 字节 nonce（4 字节零 + 8 字节小端）。与 Noise 的形状一致。 */
 export function nonceOf(seq) {
-  const n = Buffer.alloc(12)
-  n.writeBigUInt64LE(BigInt(seq), 4)
-  return n
+  return concat(u32le(0), u64le(seq))
 }
 
 /** AAD = 握手哈希 || 序号。**通道绑定 + 防改序号**，一步到位。 */
 function additionalData(handshakeHash, seq) {
-  const s = Buffer.alloc(SEQ_BYTES)
-  s.writeBigUInt64LE(BigInt(seq), 0)
-  return Buffer.concat([handshakeHash, s])
+  return concat(handshakeHash, u64le(seq))
 }
 
 export class RecordLayer {
@@ -42,22 +42,24 @@ export class RecordLayer {
   #handshakeHash
   #sendSeq = 0
   #window = new ReplayWindow()
+  #crypto
 
   /**
    * @param {object} options
-   * @param {Buffer} options.send     这个方向发出去用的密钥
-   * @param {Buffer} options.receive  这个方向收进来用的密钥
-   * @param {Buffer} options.handshakeHash  来自握手 —— **通道绑定**
+   * @param {*} options.send         这个方向发出去用的密钥（后端相关的句柄）
+   * @param {*} options.receive      这个方向收进来用的密钥
+   * @param {Uint8Array} options.handshakeHash  来自握手 —— **通道绑定**
+   * @param {object} options.backend 原语后端（浏览器与 Node 各一份）
    */
-  constructor({ send, receive, handshakeHash }) {
-    if (!Buffer.isBuffer(send) || send.length !== 32) throw new Error('BAD_SEND_KEY')
-    if (!Buffer.isBuffer(receive) || receive.length !== 32) throw new Error('BAD_RECEIVE_KEY')
-    if (!Buffer.isBuffer(handshakeHash) || handshakeHash.length !== 32) {
+  constructor({ send, receive, handshakeHash, backend }) {
+    if (backend === undefined) throw new Error('BACKEND_REQUIRED')
+    if (!(handshakeHash instanceof Uint8Array) || handshakeHash.length !== 32) {
       throw new Error('BAD_HANDSHAKE_HASH')
     }
     this.#sendKey = send
     this.#receiveKey = receive
     this.#handshakeHash = handshakeHash
+    this.#crypto = backend
   }
 
   /** 下一个要用的发送序号 —— 诊断用。 */
@@ -65,13 +67,13 @@ export class RecordLayer {
   get highestReceived() { return this.#window.highest }
 
   /** 把一条明文封成一帧。 */
-  seal(plaintext) {
+  async seal(plaintext) {
     const seq = this.#sendSeq
-    const body = seal(this.#sendKey, additionalData(this.#handshakeHash, seq), plaintext, nonceOf(seq))
+    const body = await this.#crypto.seal(
+      this.#sendKey, additionalData(this.#handshakeHash, seq), plaintext, nonceOf(seq),
+    )
     this.#sendSeq += 1
-    const head = Buffer.alloc(SEQ_BYTES)
-    head.writeBigUInt64LE(BigInt(seq), 0)
-    return Buffer.concat([head, body])
+    return concat(u64le(seq), body)
   }
 
   /**
@@ -79,11 +81,11 @@ export class RecordLayer {
    *
    * **顺序是「先 check，认证通过后才 commit」** —— 反过来会让伪造帧推前窗口。
    */
-  open(frame) {
+  async open(frame) {
     if (frame.length < SEQ_BYTES) throw new Error('FRAME_TRUNCATED')
-    const seqBig = frame.readBigUInt64LE(0)
-    const seq = Number(seqBig) // 超过安全整数的连接不存在；下面会挡
-    if (!Number.isSafeInteger(seq)) throw new Error('SEQ_TOO_LARGE')
+    const seqBig = readU64le(frame, 0)
+    if (seqBig > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('SEQ_TOO_LARGE')
+    const seq = Number(seqBig)
 
     const verdict = this.#window.check(seq)
     if (verdict !== 'ok') {
@@ -95,7 +97,9 @@ export class RecordLayer {
 
     const ad = additionalData(this.#handshakeHash, seq)
     // 认证失败会抛 —— 那一步之前**任何状态都没动**。
-    const plaintext = open(this.#receiveKey, ad, frame.subarray(SEQ_BYTES), nonceOf(seq))
+    const plaintext = await this.#crypto.open(
+      this.#receiveKey, ad, frame.subarray(SEQ_BYTES), nonceOf(seq),
+    )
     this.#window.commit(seq)
     return plaintext
   }
