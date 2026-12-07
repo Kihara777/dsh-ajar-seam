@@ -15,6 +15,9 @@
 // 握手 —— PQNoise_NK，主机在第一条回来的消息里就被认证
 export { Handshake, PROTOCOL_NAME } from './handshake.js'
 
+// Node 的原语后端 —— 浏览器那边给的是另一份
+export { nodeBackend } from './backend-node.js'
+
 // 原语 —— 全部靠 node:crypto，零依赖
 export {
   generateHybridKeyPair,

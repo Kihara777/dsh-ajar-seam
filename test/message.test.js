@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Handshake } from '../src/handshake.js'
+import { nodeBackend } from '../src/backend-node.js'
 import { RecordLayer } from '../src/frame.js'
 import { generateHybridKeyPair } from '../src/primitives.js'
 import {
@@ -94,18 +95,18 @@ test('JSON 体：往返', () => {
   assert.deepEqual(parseJsonBody(msg.body), value)
 })
 
-test('**读不出 JSON 就抛** —— 不返回 undefined 让人继续往下走', () => {
+test('**读不出 JSON 就抛** —— 不返回 undefined 让人继续往下走', async () => {
   assert.throws(() => parseJsonBody(Buffer.from('{oops')))
   assert.equal(parseJsonBody(null), null)
 })
 
-test('**全链路**：握手 → 帧 → 消息，一路走通', () => {
+test('**全链路**：握手 → 帧 → 消息，一路走通', async () => {
   // 单独测每一层都绿，不等于拼起来能用 —— 这条把它们串一次。
   const host = generateHybridKeyPair()
-  const i = new Handshake({ role: 'initiator', remoteStatic: { dh: host.dh.publicKey, kem: host.kem.publicKey } })
-  const r = new Handshake({ role: 'responder', staticKeyPair: host })
-  r.read(i.write())
-  i.read(r.write())
+  const i = await new Handshake({ role: 'initiator', remoteStatic: { dh: host.dh.publicKey, kem: host.kem.publicKey }, backend: nodeBackend }).init()
+  const r = await new Handshake({ role: 'responder', staticKeyPair: host, backend: nodeBackend }).init()
+  await r.read(await i.write())
+  await i.read(await r.write())
 
   const a = new RecordLayer({ send: i.transport().send, receive: i.transport().receive, handshakeHash: i.handshakeHash })
   const b = new RecordLayer({ send: r.transport().send, receive: r.transport().receive, handshakeHash: r.handshakeHash })

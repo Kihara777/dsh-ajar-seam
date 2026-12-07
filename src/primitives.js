@@ -128,9 +128,21 @@ export function hash(...parts) {
  * 返回 `[新的链密钥, 这一条消息的密钥]`。
  * **链密钥只往前走**：过去的密钥不可能由它推出来。
  */
+/** 派生的两个标签。**它们进 KDF 的 info，两端必须一字不差。** */
+export const LABEL_CHAIN = 'ajar-chain'
+export const LABEL_MESSAGE = 'ajar-message'
+
 export function mixKey(chainKey, input) {
-  const out = Buffer.from(hkdfSync('sha256', input, chainKey, Buffer.alloc(0), 64))
-  return [out.subarray(0, 32), out.subarray(32, 64)]
+  // **两次派生，两个标签** —— 而不是一次取 64 字节再劈开。
+  //
+  // 原因是浏览器那边：`ChaCha20-Poly1305` **不支持 `importKey('raw')`**（实测），
+  // 只能由 HKDF 直接 `deriveKey` 出来。而一次 deriveKey 只能出一样东西，
+  // 所以链密钥与消息密钥必须分成两个派生。
+  //
+  // 标签进 KDF 的 info，两边必须一字不差 —— 不同就是不同的密钥。
+  const ck = Buffer.from(hkdfSync('sha256', input, chainKey, Buffer.from(LABEL_CHAIN), 32))
+  const k = Buffer.from(hkdfSync('sha256', input, chainKey, Buffer.from(LABEL_MESSAGE), 32))
+  return [ck, k]
 }
 
 /**
