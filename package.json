@@ -1,0 +1,21 @@
+{
+  "name": "@kihara777/dsh-ajar-seam",
+  "version": "0.0.1",
+  "description": "ajar 那一套的共用约定：握手、帧、错误码",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": [
+    "src",
+    "docs"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.js\""
+  }
+}
