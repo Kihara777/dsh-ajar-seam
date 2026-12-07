@@ -32,6 +32,10 @@ export { ReplayWindow, WINDOW, MAX_SKIP } from './replay.js'
 // 错误码 —— 两端共用，**不许替对方下一个我们不知道的结论**
 export { ERRORS, describe, explain, errorBody } from './errors.js'
 
+// 块 —— 在一条字节流上分出握手与帧
+
+export { encodeChunk, ChunkReader, iterateWebReadable, MAX_CHUNK_BYTES } from './stream.js'
+
 // 消息 —— 帧里面那句话：一个请求，或一个回应
 export {
   encodeRequest,
