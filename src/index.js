@@ -24,6 +24,12 @@ export {
   encodePublic,
   decodePublic,
   equalBytes,
+  hash,
+  seal,
+  open,
+  mixKey,
+  mixForward,
+  mixBackward,
 } from './primitives.js'
 
 // 帧 —— 序号在明文里（可见不等于可改，它进了认证数据）
@@ -64,3 +70,8 @@ export {
   base64Encode, base64Decode,
   u32le, readU32le, u64le, readU64le,
 } from './bytes.js'
+
+// 连接时的身份 —— 客户端向主机证明「我是我」
+export {
+  AUTH_CONTEXT, signedPayload, encodeAuthProof, decodeAuthProof,
+} from './auth.js'
