@@ -75,3 +75,8 @@ export {
 export {
   AUTH_CONTEXT, signedPayload, encodeAuthProof, decodeAuthProof,
 } from './auth.js'
+
+// 绑定 —— 一个短命的一次性码，换一个位置在名单上
+export {
+  CODE_ALPHABET, CODE_LENGTH, encodePairing, decodePairing, generateCode,
+} from './pairing.js'
