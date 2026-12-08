@@ -80,3 +80,9 @@ export {
 export {
   CODE_ALPHABET, CODE_LENGTH, encodePairing, decodePairing, generateCode,
 } from './pairing.js'
+
+// WebSocket —— 三条小消息
+export {
+  encodeWsOpen, decodeWsOpen, encodeWsFrame, decodeWsFrame,
+  encodeWsClose, decodeWsClose,
+} from './ws.js'
