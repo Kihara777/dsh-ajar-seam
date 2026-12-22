@@ -45,3 +45,9 @@ PQNoise_IK 握手          见 docs/WIRE.md
 ## 状态
 
 **骨架期。** 这里的代码从零开始写，旧的那三个仓库冻结不动。
+
+## 许可
+
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/the-shop/mitnc/blob/main/LICENSE)
+
+[MITNC-1.0](LICENSE)（MIT + NO CLAUDE License）
