@@ -66,13 +66,20 @@ export class RecordLayer {
   get nextSeq() { return this.#sendSeq }
   get highestReceived() { return this.#window.highest }
 
-  /** 把一条明文封成一帧。 */
+  /**
+   * 把一条明文封成一帧。
+   *
+   * **先占号再 await** —— 2026-12-25 实测：`seq` 在 await 之后才 `+= 1`，
+   * 两条并发的 `seal`（roundTrip 并发）会读到同一个 `#sendSeq`，发出两个
+   * 同号帧；对端的 replay 窗口判 `REPLAY`，然后那条连接断。
+   * 占号提前：`#sendSeq += 1` 在 await 之前（跳号在窗口里允许，MAX_SKIP=1024）。
+   */
   async seal(plaintext) {
     const seq = this.#sendSeq
+    this.#sendSeq += 1
     const body = await this.#crypto.seal(
       this.#sendKey, additionalData(this.#handshakeHash, seq), plaintext, nonceOf(seq),
     )
-    this.#sendSeq += 1
     return concat(u64le(seq), body)
   }
 
