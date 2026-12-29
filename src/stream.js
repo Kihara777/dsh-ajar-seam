@@ -63,6 +63,7 @@ export class ChunkReader {
         if (this.#buf.length >= 4 + len) {
           const out = this.#buf.slice(4, 4 + len)
           this.#buf = this.#buf.slice(4 + len)
+          this.#log(`chunk 出：len=${len} 剩=${this.#buf.length}`)
           return out
         }
         if (len !== this.#waitingLen) {
