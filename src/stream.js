@@ -40,10 +40,13 @@ export class ChunkReader {
   #iterator
   #buf = new Uint8Array(0)
   #ended = false
+  #log
+  #waitingLen = -1
 
   /** @param {AsyncIterable<Uint8Array>} source */
-  constructor(source) {
+  constructor(source, log = () => {}) {
     this.#iterator = source[Symbol.asyncIterator]()
+    this.#log = log
   }
 
   /**
@@ -61,6 +64,10 @@ export class ChunkReader {
           const out = this.#buf.slice(4, 4 + len)
           this.#buf = this.#buf.slice(4 + len)
           return out
+        }
+        if (len !== this.#waitingLen) {
+          this.#waitingLen = len
+          this.#log(`chunk 等：len=${len} buf=${this.#buf.length} 还差=${4 + len - this.#buf.length}`)
         }
       }
       if (this.#ended) {
