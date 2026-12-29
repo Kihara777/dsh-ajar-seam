@@ -86,11 +86,13 @@ export class ChunkReader {
 }
 
 /** 把一个 Web Stream 的 reader 包成异步可迭代 —— 给浏览器那边用。 */
-export async function* iterateWebReadable(readable) {
+export async function* iterateWebReadable(readable, log = () => {}) {
   const reader = readable.getReader()
   try {
     for (;;) {
+      log('read 等')
       const { value, done } = await reader.read()
+      log('read 回 ' + (done ? 'done' : value.length))
       if (done) return
       yield value
     }
