@@ -86,3 +86,6 @@ export {
   encodeWsOpen, decodeWsOpen, encodeWsFrame, decodeWsFrame,
   encodeWsClose, decodeWsClose,
 } from './ws.js'
+
+// WS 多路复用 —— 一条 WebSocket 上开多条流（hatch↔lodge 换 TCP 用）
+export { MUX_OP, encodeMuxFrame, decodeMuxFrame, createWsSession } from './ws-mux.js'
