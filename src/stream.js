@@ -40,13 +40,10 @@ export class ChunkReader {
   #iterator
   #buf = new Uint8Array(0)
   #ended = false
-  #log
-  #waitingLen = -1
 
   /** @param {AsyncIterable<Uint8Array>} source */
-  constructor(source, log = () => {}) {
+  constructor(source) {
     this.#iterator = source[Symbol.asyncIterator]()
-    this.#log = log
   }
 
   /**
@@ -63,12 +60,7 @@ export class ChunkReader {
         if (this.#buf.length >= 4 + len) {
           const out = this.#buf.slice(4, 4 + len)
           this.#buf = this.#buf.slice(4 + len)
-          this.#log(`chunk 出：len=${len} 剩=${this.#buf.length}`)
           return out
-        }
-        if (len !== this.#waitingLen) {
-          this.#waitingLen = len
-          this.#log(`chunk 等：len=${len} buf=${this.#buf.length} 还差=${4 + len - this.#buf.length}`)
         }
       }
       if (this.#ended) {
@@ -86,13 +78,11 @@ export class ChunkReader {
 }
 
 /** 把一个 Web Stream 的 reader 包成异步可迭代 —— 给浏览器那边用。 */
-export async function* iterateWebReadable(readable, log = () => {}) {
+export async function* iterateWebReadable(readable) {
   const reader = readable.getReader()
   try {
     for (;;) {
-      log('read 等')
       const { value, done } = await reader.read()
-      log('read 回 ' + (done ? 'done' : value.length))
       if (done) return
       yield value
     }
